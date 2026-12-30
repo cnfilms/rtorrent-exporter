@@ -1,0 +1,27 @@
+name: Release
+
+on:
+  push:
+    tags: ["[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
+
+  pypi:
+    needs: tests
+    runs-on: ubuntu-24.04
+    environment: pypi
+    permissions:
+      contents: read
+      id-token: write # PyPI trusted publishing, no token to store
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v8.1.0
+      - name: Check that the tag is the version of the package
+        run: test "$(uv version --short)" = "$GITHUB_REF_NAME"
+      - run: uv build --no-sources
+      - run: uv publish --trusted-publishing always

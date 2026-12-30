@@ -2,6 +2,7 @@ name: Tests
 
 on:
   push:
+    branches: ["**"]
   workflow_call:
 
 permissions:
@@ -30,3 +31,10 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - run: uv sync --locked
       - run: uv run pytest
+
+  docker:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - run: docker build --tag rtorrent-exporter .
+      - run: docker run --rm rtorrent-exporter --help

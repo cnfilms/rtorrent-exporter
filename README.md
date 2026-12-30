@@ -7,6 +7,14 @@ your own labels.
 Requires Python 3.10 or later and rTorrent 0.9.2 or later. Tested with rTorrent
 0.9.2, 0.9.7, 0.9.8 and 0.16.17.
 
+## Installation
+
+```bash
+uv tool install rtorrent-exporter  # or: pipx install rtorrent-exporter
+```
+
+To run it with Docker, see [Docker](#docker).
+
 ## Usage
 
 Enable SCGI in `.rtorrent.rc`:
@@ -34,6 +42,50 @@ curl http://localhost:9533/metrics
 
 rTorrent is queried at each scrape. If it does not answer, `rtorrent_up` is `0`
 and the other metrics are absent.
+
+Add it to `prometheus.yml`:
+
+```yaml
+scrape_configs:
+  - job_name: rtorrent
+    scrape_interval: 30s
+    static_configs:
+      - targets: ["localhost:9533"]
+```
+
+### Docker
+
+No image is published: Docker Compose builds it from this repository.
+
+```yaml
+services:
+  rtorrent-exporter:
+    build: https://github.com/cnfilms/rtorrent-exporter.git
+    restart: unless-stopped
+    user: "1000:1000" # a user that can write to the socket
+    environment:
+      RTORRENT_SCGI_URL: scgi:///run/rtorrent/rpc.socket
+    volumes:
+      - /run/rtorrent:/run/rtorrent
+    ports:
+      - "127.0.0.1:9533:9533"
+```
+
+Set the options with environment variables, not arguments: the health check of the
+image reads `EXPORTER_PORT`.
+
+Mount the directory, not the socket: rTorrent creates a new socket when it
+restarts.
+
+If rTorrent listens on a port of `127.0.0.1` instead, replace `user`, `volumes`
+and `ports` with `network_mode: host`, and set `RTORRENT_SCGI_URL` to
+`scgi://127.0.0.1:5000`. The exporter then listens on all the interfaces of the
+host, unless you set `EXPORTER_HOST` to `127.0.0.1`.
+
+### Grafana
+
+Import [`dashboards/rtorrent.json`](dashboards/rtorrent.json). It shows the
+transfer rates, the torrents and, with `--peers`, the peers.
 
 ## Metrics
 
@@ -111,3 +163,6 @@ uv sync
 uv run pytest
 uv run ruff format && uv run ruff check && uv run mypy
 ```
+
+To release, set the version with `uv version <version>`, commit, then push a tag
+with the same name (`0.1.0`, no `v`). GitHub Actions publishes it to PyPI.
