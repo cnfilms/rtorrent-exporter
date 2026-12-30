@@ -164,5 +164,5 @@ uv run pytest
 uv run ruff format && uv run ruff check && uv run mypy
 ```
 
-To release, set the version with `uv version <version>`, commit, then push a tag
-with the same name (`0.1.0`, no `v`). GitHub Actions publishes it to PyPI.
+To release, push a tag such as `v0.1.1`. GitHub Actions takes the version from the
+tag, publishes to PyPI and creates the GitHub release.
