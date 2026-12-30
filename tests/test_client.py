@@ -5,11 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from rtorrent_exporter import (
-    RTorrentClient,
-    RTorrentError,
-    RTorrentUnsupportedError,
-)
+from rtorrent_exporter import RTorrentClient, RTorrentError
 
 from .conftest import FakeRTorrent, peer, torrent
 
@@ -46,41 +42,6 @@ def test_peers(rtorrent: FakeRTorrent) -> None:
 
 def test_peers_of_removed_torrent(rtorrent: FakeRTorrent) -> None:
     assert RTorrentClient(rtorrent.url).peers("GONE") == []
-
-
-def test_old_command_names(rtorrent: FakeRTorrent) -> None:
-    rtorrent.peers["AA"] = [peer("10.0.0.1", up=12)]
-    client = RTorrentClient(rtorrent.url)
-    expected = client.torrents(), client.peers("AA")
-    rtorrent.downgrade()
-    client = RTorrentClient(rtorrent.url)
-    assert (client.torrents(), client.peers("AA")) == expected
-    stats = client.stats()
-    assert (stats.client_version, stats.upload_rate) == ("0.8.6", 1500)
-    assert stats.unchoked_uploads is None
-
-
-def test_commands_are_listed_once(rtorrent: FakeRTorrent) -> None:
-    client = RTorrentClient(rtorrent.url)
-    client.torrents()
-    client.stats()
-    client.torrents()
-    assert rtorrent.requests.count("system.listMethods") == 1
-
-
-def test_recovers_when_rtorrent_changes_version(rtorrent: FakeRTorrent) -> None:
-    client = RTorrentClient(rtorrent.url)
-    client.torrents()
-    rtorrent.downgrade()
-    with pytest.raises(RTorrentError):
-        client.torrents()
-    assert client.torrents()[0].name == "film"
-
-
-def test_peers_not_supported(rtorrent: FakeRTorrent) -> None:
-    rtorrent.methods.remove("p.multicall")
-    with pytest.raises(RTorrentUnsupportedError):
-        RTorrentClient(rtorrent.url).peers("AA")
 
 
 def test_missing_stat_is_none(rtorrent: FakeRTorrent) -> None:

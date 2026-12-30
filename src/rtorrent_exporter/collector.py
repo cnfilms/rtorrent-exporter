@@ -14,7 +14,6 @@ from .client import (
     Peer,
     RTorrentClient,
     RTorrentError,
-    RTorrentUnsupportedError,
     Stats,
     Torrent,
 )
@@ -78,10 +77,7 @@ class RTorrentCollector(Collector):
             *_torrent_metrics(torrents),
         ]
         if self._peers:
-            try:
-                metrics += self._peer_metrics(torrents)
-            except RTorrentUnsupportedError as e:
-                logger.warning("no peer metrics: %s", e)
+            metrics += self._peer_metrics(torrents)
         return metrics
 
     def _peer_metrics(self, torrents: list[Torrent]) -> list[Metric]:

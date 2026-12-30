@@ -4,13 +4,8 @@ Prometheus exporter for [rTorrent](https://github.com/rakshasa/rtorrent), with
 optional per-peer metrics. Use it as a command, or as a Python library to add
 your own labels.
 
-Requires Python 3.10 or later. Tested with these versions of rTorrent:
-
-| rTorrent | Support |
-|---|---|
-| 0.9.2, 0.9.7, 0.9.8, 0.16.17 | All metrics |
-| 0.8.6 | No `rtorrent_unchoked_uploads` |
-| 0.7.9 | Also no global rates and totals, and no per-peer metrics |
+Requires Python 3.10 or later and rTorrent 0.9.2 or later. Tested with rTorrent
+0.9.2, 0.9.7, 0.9.8 and 0.16.17.
 
 ## Usage
 
@@ -19,8 +14,6 @@ Enable SCGI in `.rtorrent.rc`:
 ```
 network.scgi.open_local = /run/rtorrent/rpc.socket
 ```
-
-Before rTorrent 0.9, the setting is `scgi_local`.
 
 SCGI has no authentication, and gives full control of rTorrent: prefer a socket,
 or a port open on `127.0.0.1` only.
@@ -109,8 +102,7 @@ The functions run during the scrape: keep them fast, for example by reading a
 cache that another thread refreshes.
 
 `RTorrentClient` can also be used alone, with `stats()`, `torrents()` and
-`peers(info_hash)`. `peers()` raises `RTorrentUnsupportedError` with rTorrent 0.7,
-which cannot list peers.
+`peers(info_hash)`.
 
 ## Development
 

@@ -2,7 +2,6 @@ from .client import (
     Peer,
     RTorrentClient,
     RTorrentError,
-    RTorrentUnsupportedError,
     Stats,
     Torrent,
 )
@@ -13,7 +12,6 @@ __all__ = [
     "RTorrentClient",
     "RTorrentCollector",
     "RTorrentError",
-    "RTorrentUnsupportedError",
     "Stats",
     "Torrent",
 ]

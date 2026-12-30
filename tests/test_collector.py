@@ -128,14 +128,6 @@ def test_torrent_removed_during_the_scrape(rtorrent: FakeRTorrent) -> None:
     assert registry(rtorrent, peers=True).get_sample_value("rtorrent_up") == 1
 
 
-def test_peers_not_supported(rtorrent: FakeRTorrent) -> None:
-    rtorrent.methods.remove("p.multicall")
-    result = registry(rtorrent, peers=True)
-    assert result.get_sample_value("rtorrent_up") == 1
-    assert result.get_sample_value("rtorrent_torrent_size_bytes", FILM) == 2e11
-    assert exported_ips(result) == []
-
-
 def test_peer_labels(rtorrent: FakeRTorrent) -> None:
     rtorrent.peers["AA"] = [peer("10.0.0.1", up=5), peer("10.0.0.2", up=4)]
     sites = {"10.0.0.1": "PARIS"}

@@ -22,10 +22,6 @@ class RTorrentCommandError(RTorrentError):
     """rTorrent refused a command (unknown command, torrent removed, ...)."""
 
 
-class RTorrentUnsupportedError(RTorrentError):
-    """This version of rTorrent cannot provide the data."""
-
-
 @dataclass(frozen=True)
 class Stats:
     """Global values. A value is None if this rTorrent does not provide it."""
@@ -88,47 +84,46 @@ class Peer:
     is_snubbed: bool
 
 
-# Current name and name before rTorrent 0.9, in the order of the fields of the
-# matching dataclass.
+# Same order as the fields of the matching dataclass.
 _STATS_COMMANDS = (
-    ("system.client_version", "system.client_version"),
-    ("system.library_version", "system.library_version"),
-    ("throttle.global_up.rate", "get_up_rate"),
-    ("throttle.global_down.rate", "get_down_rate"),
-    ("throttle.global_up.total", "get_up_total"),
-    ("throttle.global_down.total", "get_down_total"),
-    ("throttle.unchoked_uploads", "throttle.unchoked_uploads"),
-    ("throttle.max_uploads.global", "get_max_uploads_global"),
+    "system.client_version",
+    "system.library_version",
+    "throttle.global_up.rate",
+    "throttle.global_down.rate",
+    "throttle.global_up.total",
+    "throttle.global_down.total",
+    "throttle.unchoked_uploads",
+    "throttle.max_uploads.global",
 )
 _TORRENT_COMMANDS = (
-    ("d.hash", "d.get_hash"),
-    ("d.name", "d.get_name"),
-    ("d.directory", "d.get_directory"),
-    ("d.base_path", "d.get_base_path"),
-    ("d.custom1", "d.get_custom1"),
-    ("d.size_bytes", "d.get_size_bytes"),
-    ("d.completed_bytes", "d.get_completed_bytes"),
-    ("d.up.rate", "d.get_up_rate"),
-    ("d.down.rate", "d.get_down_rate"),
-    ("d.up.total", "d.get_up_total"),
-    ("d.down.total", "d.get_down_total"),
-    ("d.peers_connected", "d.get_peers_connected"),
-    ("d.is_active", "d.is_active"),
-    ("d.complete", "d.get_complete"),
-    ("d.hashing", "d.get_hashing"),
+    "d.hash=",
+    "d.name=",
+    "d.directory=",
+    "d.base_path=",
+    "d.custom1=",
+    "d.size_bytes=",
+    "d.completed_bytes=",
+    "d.up.rate=",
+    "d.down.rate=",
+    "d.up.total=",
+    "d.down.total=",
+    "d.peers_connected=",
+    "d.is_active=",
+    "d.complete=",
+    "d.hashing=",
 )
 _PEER_COMMANDS = (
-    ("p.address", "p.get_address"),
-    ("p.port", "p.get_port"),
-    ("p.client_version", "p.get_client_version"),
-    ("p.up_rate", "p.get_up_rate"),
-    ("p.down_rate", "p.get_down_rate"),
-    ("p.up_total", "p.get_up_total"),
-    ("p.down_total", "p.get_down_total"),
-    ("p.completed_percent", "p.get_completed_percent"),
-    ("p.is_incoming", "p.is_incoming"),
-    ("p.is_encrypted", "p.is_encrypted"),
-    ("p.is_snubbed", "p.is_snubbed"),
+    "p.address=",
+    "p.port=",
+    "p.client_version=",
+    "p.up_rate=",
+    "p.down_rate=",
+    "p.up_total=",
+    "p.down_total=",
+    "p.completed_percent=",
+    "p.is_incoming=",
+    "p.is_encrypted=",
+    "p.is_snubbed=",
 )
 
 
@@ -156,62 +151,27 @@ class RTorrentClient:
                 "expected scgi://host:port or scgi:///path/to/socket"
             )
         self._timeout = timeout
-        self._methods: frozenset[str] | None = None
 
     def stats(self) -> Stats:
-        methods = self._supported_methods()
-        calls = [
-            {"methodName": name if name in methods else old_name, "params": []}
-            for name, old_name in _STATS_COMMANDS
-        ]
+        calls = [{"methodName": name, "params": []} for name in _STATS_COMMANDS]
         results = self.call("system.multicall", calls)
         # A success is a one-item list, a failure is a fault struct.
         return Stats(*(r[0] if isinstance(r, list) else None for r in results))
 
     def torrents(self) -> list[Torrent]:
-        commands = self._row_commands(_TORRENT_COMMANDS)
-        if "d.multicall2" in self._supported_methods():
-            rows = self.call("d.multicall2", "", "main", *commands)
-        else:
-            rows = self.call("d.multicall", "main", *commands)
+        rows = self.call("d.multicall2", "", "main", *_TORRENT_COMMANDS)
         return [Torrent(*row[:12], *map(bool, row[12:])) for row in rows]
 
     def peers(self, info_hash: str) -> list[Peer]:
-        """Peers of a torrent; empty if the torrent no longer exists.
-
-        rTorrent 0.7 cannot list peers: raises RTorrentUnsupportedError.
-        """
-        if "p.multicall" not in self._supported_methods():
-            raise RTorrentUnsupportedError("this rTorrent cannot list peers")
-        commands = self._row_commands(_PEER_COMMANDS)
+        """Peers of a torrent; empty if the torrent no longer exists."""
         try:
-            rows = self.call("p.multicall", info_hash, "", *commands)
+            rows = self.call("p.multicall", info_hash, "", *_PEER_COMMANDS)
         except RTorrentCommandError:
             return []
         return [Peer(*row[:8], *map(bool, row[8:])) for row in rows]
 
-    def _supported_methods(self) -> frozenset[str]:
-        methods = self._methods
-        if methods is None:
-            methods = self._methods = frozenset(self.call("system.listMethods"))
-        return methods
-
-    def _row_commands(self, commands: tuple[tuple[str, str], ...]) -> list[str]:
-        methods = self._supported_methods()
-        return [
-            f"{name if name in methods else old_name}=" for name, old_name in commands
-        ]
-
     def call(self, method: str, *params: Any) -> Any:
         """Call any XML-RPC command."""
-        try:
-            return self._call(method, params)
-        except RTorrentError:
-            # rTorrent may have been replaced by another version.
-            self._methods = None
-            raise
-
-    def _call(self, method: str, params: tuple[Any, ...]) -> Any:
         request = xmlrpc.client.dumps(params, method).encode()
         try:
             body = _response_body(self._send(request))

@@ -41,7 +41,6 @@ class FakeRTorrent(socketserver.ThreadingTCPServer):
         self.peers: dict[str, list[dict[str, Any]]] = {}
         self.stats: dict[str, Any] = {}
         self.raw_response: bytes | None = None
-        self.methods = {"d.multicall2", "p.multicall", *torrent(""), *peer("")}
         self.requests: list[str] = []
 
     def answer(self, method: str, params: tuple[Any, ...]) -> Any:
@@ -52,49 +51,14 @@ class FakeRTorrent(socketserver.ThreadingTCPServer):
                 else {"faultCode": -506, "faultString": "not defined"}
                 for call in params[0]
             ]
-        if method == "system.listMethods":
-            return [name.rstrip("=") for name in (*self.methods, *self.stats)]
-        if method not in self.methods:
-            return xmlrpc.client.Fault(-506, f"Method '{method}' not defined")
         if method == "d.multicall2":
             assert params[:2] == ("", "main")
             return [[t[c] for c in params[2:]] for t in self.torrents]
-        if method == "d.multicall":
-            assert params[0] == "main"
-            return [[t[c] for c in params[1:]] for t in self.torrents]
         if method == "p.multicall":
             if params[0] not in self.peers:
                 return xmlrpc.client.Fault(-501, "Could not find info-hash.")
             return [[p[c] for c in params[2:]] for p in self.peers[params[0]]]
         raise AssertionError(method)
-
-    def downgrade(self) -> None:
-        """Use the command names of rTorrent 0.8."""
-        self.torrents = [_old_names(t) for t in self.torrents]
-        self.peers = {h: [_old_names(p) for p in ps] for h, ps in self.peers.items()}
-        self.methods = {
-            "d.multicall",
-            "p.multicall",
-            *_old_names(torrent("")),
-            *_old_names(peer("")),
-        }
-        self.stats = {
-            "system.client_version": "0.8.6",
-            "system.library_version": "0.12.6",
-            "get_up_rate": 1500,
-            "get_down_rate": 20,
-            "get_up_total": 5_000_000_000_000,
-            "get_down_total": 300,
-            "get_max_uploads_global": 200,
-        }
-
-
-def _old_names(row: dict[str, Any]) -> dict[str, Any]:
-    """d.up.rate= becomes d.get_up_rate=, but d.is_active= does not change."""
-    return {
-        name if ".is_" in name else f"{name[:2]}get_{name[2:].replace('.', '_')}": value
-        for name, value in row.items()
-    }
 
 
 class _Request(socketserver.StreamRequestHandler):
